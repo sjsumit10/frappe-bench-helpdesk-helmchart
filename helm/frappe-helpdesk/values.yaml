@@ -1,0 +1,75 @@
+image:
+  repository: frappe/bench
+  tag: v5.27.0
+  pullPolicy: IfNotPresent
+
+replicaCount: 1
+
+service:
+  type: ClusterIP
+  port: 8000
+
+ingress:
+  enabled: true
+  className: nginx
+  hosts:
+    - host: frappe-helpdesk.localhost # change host to your domain
+      paths:
+        - path: /
+          pathType: ImplementationSpecific
+  annotations: {}
+  tls: []
+
+env:
+  mariadbHost: mariadb-sts
+  redisHost: redis://frappe-helpdesk-mt-bots-redis-cache-master:6379
+
+site:
+  name: helpdesk.localhost
+  mariadbRootPassword: "changeit"
+  adminPassword: "admin"
+
+resources: {}
+
+persistence:
+  enabled: true
+  accessMode: ReadWriteOnce
+  size: 8Gi
+  storageClass: ""   # set explicitly if needed (e.g. gp3, standard, longhorn)
+  mountPath: "/home/frappe/deploy/"
+
+redis-cache:
+  # To enable the classic Bitnami Redis subchart for cache, set enabled to true
+  enabled: true
+  auth:
+    enabled: false
+  sentinel:
+    enabled: false
+  image:
+    repository: bitnamilegacy/redis
+    tag: "7.0"
+  replica:
+    replicaCount: 1
+    persistence:
+      size: 2Gi
+  master:
+    count: 1
+    persistence:
+      size: 2Gi
+
+mariadb-sts:
+  enabled: true
+  image:
+    repository: mariadb
+    tag: "10.8"
+    pullPolicy: IfNotPresent
+  persistence:
+    # storageClass: "nfs"
+    size: 4Gi
+  resources: {}
+  myCnf: |
+    [mysqld]
+    skip-character-set-client-handshake
+    skip-innodb-read-only-compressed
+    character-set-server=utf8mb4
+    collation-server=utf8mb4_unicode_ci

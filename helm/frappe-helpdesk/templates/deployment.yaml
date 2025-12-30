@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "frappe-helpdesk.name" . }}
+  labels:
+    {{- include "frappe-helpdesk.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: {{ include "frappe-helpdesk.name" . }}
+  template:
+    metadata:
+      labels:
+        app: {{ include "frappe-helpdesk.name" . }}
+    spec:
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      containers:
+        - name: frappe
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["/bin/bash", "/scripts/init-bench.sh"]
+          ports:
+            - containerPort: 8000
+          volumeMounts:
+            - name: init-script
+              mountPath: /scripts
+              readOnly: true
+      {{- if .Values.persistence.enabled }}
+            - name: frappe-data
+              mountPath: {{ .Values.persistence.mountPath }}
+      {{- end }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+      volumes:
+        - name: init-script
+          configMap:
+            name: {{ include "frappe-helpdesk.name" . }}-init-script
+            defaultMode: 0755
+        {{- if .Values.persistence.enabled }}
+        - name: frappe-data
+          persistentVolumeClaim:
+            claimName: {{ include "frappe-helpdesk.name" . }}-data
+        {{- end }}
